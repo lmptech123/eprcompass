@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { INDIA_STATES_UTS } from '@/lib/indiaGeo';
 import { trackEvent } from '@/lib/analytics';
+import RecyclerOnboardingApplication from '@/components/recycler-portal/RecyclerOnboardingApplication';
 
 interface RecyclerProfile {
   id: string;
@@ -37,11 +38,15 @@ interface NotificationPrefs {
 }
 
 interface EditForm {
+  name: string;
   contact_phone: string;
   contact_address: string;
   city: string;
   state: string;
+  epr_categories: string[];
 }
+
+const EPR_CATEGORIES = ['Plastic', 'E-Waste', 'Battery', 'Tyre', 'Oil'];
 
 const VS_STYLE: Record<string, string> = {
   VERIFIED:    'bg-green-100 text-green-800 border-green-300',
@@ -73,7 +78,7 @@ export default function RecyclerProfilePage() {
   });
   const [loading, setLoading] = useState(true);
   const [editOpen, setEditOpen] = useState(false);
-  const [editForm, setEditForm] = useState<EditForm>({ contact_phone: '', contact_address: '', city: '', state: '' });
+  const [editForm, setEditForm] = useState<EditForm>({ name: '', contact_phone: '', contact_address: '', city: '', state: '', epr_categories: [] });
   const [saving, setSaving] = useState(false);
   const [saveStatus, setSaveStatus] = useState<'idle' | 'success' | 'error'>('idle');
   const [prefSaving, setPrefSaving] = useState(false);
@@ -93,10 +98,12 @@ export default function RecyclerProfilePage() {
         }
         if (d.recycler) {
           setEditForm({
+            name: d.recycler.name ?? '',
             contact_phone: d.recycler.contact_phone ?? '',
             contact_address: d.recycler.contact_address ?? '',
             city: d.recycler.city ?? '',
             state: d.recycler.state ?? '',
+            epr_categories: d.recycler.epr_categories ?? [],
           });
         }
       })
@@ -177,6 +184,8 @@ export default function RecyclerProfilePage() {
         </div>
       </div>
 
+      <RecyclerOnboardingApplication />
+
       {/* Identity */}
       <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
         <div className="flex items-start justify-between gap-3 mb-4">
@@ -192,6 +201,33 @@ export default function RecyclerProfilePage() {
         {editOpen ? (
           <div className="space-y-4">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-semibold text-gray-600 mb-1">Company / facility name</label>
+                <input
+                  value={editForm.name}
+                  onChange={(e) => setEditForm((f) => ({ ...f, name: e.target.value }))}
+                  maxLength={160}
+                  className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-semibold text-gray-600 mb-2">EPR categories handled</label>
+                <div className="flex flex-wrap gap-3">
+                  {EPR_CATEGORIES.map(category => <label key={category} className="flex items-center gap-2 text-sm text-gray-700">
+                    <input
+                      type="checkbox"
+                      checked={editForm.epr_categories.includes(category)}
+                      onChange={event => setEditForm(f => ({
+                        ...f,
+                        epr_categories: event.target.checked
+                          ? [...f.epr_categories, category]
+                          : f.epr_categories.filter(value => value !== category),
+                      }))}
+                    />
+                    {category}
+                  </label>)}
+                </div>
+              </div>
               <div className="sm:col-span-2">
                 <label className="block text-xs font-semibold text-gray-600 mb-1">Phone</label>
                 <input
@@ -309,7 +345,7 @@ export default function RecyclerProfilePage() {
         </div>
         {!isVerified && (
           <p className="mt-3 text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
-            Your account is pending verification. Upload all required documents and your compliance officer will review them.
+            Your portal access is active. Complete your profile and upload documents to send them to the team for review.
           </p>
         )}
       </div>

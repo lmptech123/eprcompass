@@ -7,6 +7,7 @@ import { buildRecyclerPortalSetupSteps } from '@/components/setup/setupSteps';
 import type { SetupStep } from '@/components/setup/SetupGuideWidget';
 import CertRenewalBanner from '@/components/recycler-portal/CertRenewalBanner';
 import TourTarget from '@/components/portal/tour/TourTarget';
+import AccountSetupReviewCard from '@/components/onboarding/AccountSetupReviewCard';
 
 interface DashboardData {
   recycler: {
@@ -87,6 +88,7 @@ export default function RecyclerDashboardPage() {
   return (
     <div className="space-y-6">
       <CertRenewalBanner />
+      <AccountSetupReviewCard />
       {!loading && setupSteps.length > 0 && (
         <TourTarget id="dash-setup-guide">
           <SetupGuideWidget

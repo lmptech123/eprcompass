@@ -2,12 +2,15 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildWelcomeEmail, getPortalAccess, sendUserWelcomeEmail } from './userWelcomeEmail';
 
 const originalResendKey = process.env.RESEND_API_KEY;
+const originalResendFromEmail = process.env.RESEND_FROM_EMAIL;
 const originalPublicSiteUrl = process.env.NEXT_PUBLIC_SITE_URL;
 const originalIamPortalBaseUrl = process.env.IAM_PORTAL_BASE_URL;
 
 afterEach(() => {
   if (originalResendKey === undefined) delete process.env.RESEND_API_KEY;
   else process.env.RESEND_API_KEY = originalResendKey;
+  if (originalResendFromEmail === undefined) delete process.env.RESEND_FROM_EMAIL;
+  else process.env.RESEND_FROM_EMAIL = originalResendFromEmail;
   if (originalPublicSiteUrl === undefined) delete process.env.NEXT_PUBLIC_SITE_URL;
   else process.env.NEXT_PUBLIC_SITE_URL = originalPublicSiteUrl;
   if (originalIamPortalBaseUrl === undefined) delete process.env.IAM_PORTAL_BASE_URL;
@@ -55,8 +58,9 @@ describe('IAM user welcome email', () => {
 
   it('uses the production portal URL even when the app is running locally', async () => {
     process.env.RESEND_API_KEY = 'test-resend-key';
+    process.env.RESEND_FROM_EMAIL = 'EPR Compass <notifications@eprcompass.app>';
     process.env.NEXT_PUBLIC_SITE_URL = 'http://localhost:3000';
-    delete process.env.IAM_PORTAL_BASE_URL;
+    process.env.IAM_PORTAL_BASE_URL = 'https://www.eprcompass.app';
 
     const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 200 }));
     vi.stubGlobal('fetch', fetchMock);
@@ -71,8 +75,29 @@ describe('IAM user welcome email', () => {
 
     expect(result.sent).toBe(true);
     const requestBody = JSON.parse(String(fetchMock.mock.calls[0][1]?.body));
-    expect(requestBody.html).toContain('http://localhost:3000/telecalling/login');
-    expect(requestBody.text).toContain('Portal link: http://localhost:3000/telecalling/login');
+    expect(requestBody.html).toContain('https://www.eprcompass.app/telecalling/login');
+    expect(requestBody.text).toContain('Portal link: https://www.eprcompass.app/telecalling/login');
     expect(requestBody.html).not.toContain('localhost');
+  });
+
+  it('does not send a welcome email with a local portal link when no public URL is configured', async () => {
+    process.env.RESEND_API_KEY = 'test-resend-key';
+    process.env.RESEND_FROM_EMAIL = 'EPR Compass <notifications@eprcompass.app>';
+    process.env.NEXT_PUBLIC_SITE_URL = 'http://localhost:3000';
+    delete process.env.IAM_PORTAL_BASE_URL;
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+
+    const result = await sendUserWelcomeEmail({
+      userId: 'user-123',
+      email: 'telecaller@example.com',
+      password: 'Temporary@123',
+      role: 'telecaller',
+      fullName: 'Test Telecaller',
+    });
+
+    expect(result.sent).toBe(false);
+    expect(result.reason).toContain('HTTPS');
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });

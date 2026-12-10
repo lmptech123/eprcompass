@@ -63,19 +63,19 @@ export default function PortalProfileClient({ profile, email, memberSince }: Pro
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
             <label className={labelCls}>Authorised Signatory Name</label>
-            <input className={inputCls} value={fullName} onChange={e => setFullName(e.target.value)} placeholder="Full name" />
+            <input required maxLength={160} className={inputCls} value={fullName} onChange={e => setFullName(e.target.value)} placeholder="Full name" />
           </div>
           <div>
             <label className={labelCls}>Company Name</label>
-            <input className={inputCls} value={companyName} onChange={e => setCompanyName(e.target.value)} placeholder="Company / Entity name" />
+            <input required maxLength={160} className={inputCls} value={companyName} onChange={e => setCompanyName(e.target.value)} placeholder="Company / Entity name" />
           </div>
           <div>
             <label className={labelCls}>Phone</label>
-            <input className={inputCls} value={phone} onChange={e => setPhone(e.target.value)} placeholder="+91 98000 00000" />
+            <input required maxLength={40} className={inputCls} value={phone} onChange={e => setPhone(e.target.value)} placeholder="+91 98000 00000" />
           </div>
           <div>
             <label className={labelCls}>State</label>
-            <select className={inputCls} value={state} onChange={e => setState(e.target.value)}>
+            <select required className={inputCls} value={state} onChange={e => setState(e.target.value)}>
               <option value="">Select state</option>
               {INDIA_STATES_UTS.map((s: string) => <option key={s} value={s}>{s}</option>)}
             </select>

@@ -19,9 +19,11 @@ export const revalidate = 3600;
 
 // ─── Supabase ─────────────────────────────────────────────────────────────────
 function getSb() {
+  const serviceKey = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!serviceKey) throw new Error('Supabase server credentials are not configured');
   return createClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SERVICE_ROLE_KEY!,
+    serviceKey,
     { auth: { persistSession: false } }
   );
 }

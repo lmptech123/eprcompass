@@ -1,12 +1,13 @@
 import {afterEach,beforeEach,describe,it,expect,vi} from 'vitest';
-const {getUser,maybeSingle,clientQuery,membershipQuery,from,eq}=vi.hoisted(()=>({getUser:vi.fn(),maybeSingle:vi.fn(),clientQuery:vi.fn(),membershipQuery:vi.fn(),from:vi.fn(),eq:vi.fn()}));
-vi.mock('@/lib/supabase/createServerComponentClient',()=>({createServerComponentClient:async()=>({auth:{getUser},from})}));
+const {getUser,maybeSingle,clientQuery,membershipQuery,from,eq,rpc}=vi.hoisted(()=>({getUser:vi.fn(),maybeSingle:vi.fn(),clientQuery:vi.fn(),membershipQuery:vi.fn(),from:vi.fn(),eq:vi.fn(),rpc:vi.fn()}));
+vi.mock('@/lib/supabase/createServerComponentClient',()=>({createServerComponentClient:async()=>({auth:{getUser},from,rpc})}));
 import {GET} from '../../app/api/auth/destination/route';
 beforeEach(()=>{
   vi.clearAllMocks();
   vi.stubEnv('SUPER_ADMIN_EMAILS','');
   vi.stubEnv('NEXT_PUBLIC_SUPER_ADMIN_EMAILS','');
   getUser.mockResolvedValue({data:{user:{id:'user',user_metadata:{role:'admin'}}}});
+  rpc.mockResolvedValue({data:[{workspace_type:'client'}],error:null});
   maybeSingle.mockResolvedValue({data:null,error:null});
   clientQuery.mockResolvedValue({data:{id:'company'},error:null});
   membershipQuery.mockResolvedValue({data:null,error:null});
@@ -24,7 +25,7 @@ describe('shared login routing',()=>{
   it('routes provisioned partners automatically',async()=>{maybeSingle.mockResolvedValue({data:{role:'partner'},error:null});expect(await(await GET()).json()).toEqual({destination:'/partner/dashboard'});});
   it('routes client accounts to the client dashboard',async()=>{maybeSingle.mockResolvedValue({data:{role:'client'},error:null});expect(await(await GET()).json()).toEqual({destination:'/portal/dashboard'});});
   it('routes recycler accounts to the recycler dashboard',async()=>{maybeSingle.mockResolvedValue({data:{role:'recycler'},error:null});expect(await(await GET()).json()).toEqual({destination:'/recycler-portal/dashboard'});});
-  it('routes standalone viewers to workspace selection without a client login loop',async()=>{maybeSingle.mockResolvedValue({data:{role:'viewer'},error:null});expect(await(await GET()).json()).toEqual({destination:'/account/workspaces'});});
+  it('routes standalone viewers to workspace selection without a client login loop',async()=>{maybeSingle.mockResolvedValue({data:{role:'viewer'},error:null});expect(await(await GET()).json()).toEqual({destination:'/account/workspaces'});expect(rpc).toHaveBeenCalledWith('list_my_workspace_accounts');});
   it('routes viewer password changes to an existing generic password form',async()=>{maybeSingle.mockResolvedValue({data:{role:'viewer',force_password_change:true},error:null});expect(await(await GET()).json()).toEqual({destination:'/portal/change-password'});});
   it('routes clients without a workspace to account setup',async()=>{maybeSingle.mockResolvedValue({data:{role:'client'},error:null});clientQuery.mockResolvedValue({data:null,error:null});expect(await(await GET()).json()).toEqual({destination:'/welcome'});});
   it('accepts active team membership even when owner-only RLS hides the embedded company',async()=>{maybeSingle.mockResolvedValue({data:{role:'client'},error:null});clientQuery.mockResolvedValue({data:null,error:null});membershipQuery.mockResolvedValue({data:{client_id:'team-company'},error:null});expect(await(await GET()).json()).toEqual({destination:'/portal/dashboard'});expect(eq).toHaveBeenCalledWith('client_team_members','user_id','user');expect(eq).toHaveBeenCalledWith('client_team_members','status','ACTIVE');});

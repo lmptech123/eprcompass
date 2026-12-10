@@ -24,6 +24,9 @@
     "target": "ES2017",
     "ignoreDeprecations": "5.0",
     "paths": {
+      "@supabase/supabase-js": [
+        "./lib/supabaseJsEpr.ts"
+      ],
       "@/*": [
         "./*"
       ]

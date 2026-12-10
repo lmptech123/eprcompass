@@ -168,9 +168,38 @@ export async function sendUserWelcomeEmail(args: {
   const apiKey = process.env.RESEND_API_KEY;
   if (!apiKey) return { sent: false, reason: 'Email sending is not configured.' };
 
-  // Credential emails must always point users to the public portal, even when
-  // the account is provisioned from a locally running IAM instance.
-  const siteUrl = process.env.IAM_PORTAL_BASE_URL || 'http://localhost:3000';
+  // Credential emails must never send users to a local development server.
+  const configuredPortalUrl = process.env.IAM_PORTAL_BASE_URL || process.env.NEXT_PUBLIC_SITE_URL;
+  if (!configuredPortalUrl) {
+    return { sent: false, reason: 'The public portal URL is not configured.' };
+  }
+
+  let siteUrl: string;
+  try {
+    const portalUrl = new URL(configuredPortalUrl);
+    const hostname = portalUrl.hostname.toLowerCase();
+    const localHosts = new Set(['localhost', '127.0.0.1', '0.0.0.0', '[::1]']);
+    if (
+      portalUrl.protocol !== 'https:'
+      || localHosts.has(hostname)
+      || hostname.startsWith('127.')
+      || hostname.endsWith('.localhost')
+      || hostname.endsWith('.local')
+      || portalUrl.username
+      || portalUrl.password
+    ) {
+      return { sent: false, reason: 'The public portal URL must use HTTPS and cannot point to localhost.' };
+    }
+    portalUrl.search = '';
+    portalUrl.hash = '';
+    siteUrl = portalUrl.toString().replace(/\/$/, '');
+  } catch {
+    return { sent: false, reason: 'The public portal URL is invalid.' };
+  }
+
+  const fromEmail = process.env.RESEND_FROM_EMAIL || process.env.IAM_FROM_EMAIL || process.env.RENEWAL_FROM_EMAIL;
+  if (!fromEmail) return { sent: false, reason: 'The welcome email sender is not configured.' };
+
   const emailContent = buildWelcomeEmail({ ...args, siteUrl });
 
   try {
@@ -182,7 +211,7 @@ export async function sendUserWelcomeEmail(args: {
         'Idempotency-Key': `iam-welcome-${args.userId}`,
       },
       body: JSON.stringify({
-        from: process.env.IAM_FROM_EMAIL || process.env.RENEWAL_FROM_EMAIL || 'EPR Compass <support@example.com>',
+        from: fromEmail,
         to: [args.email],
         subject: emailContent.subject,
         text: emailContent.text,

@@ -1,0 +1,12 @@
+.git
+.vercel
+node_modules
+.next
+.next-epr-build
+.next-saas-build
+tmp
+backups
+artifacts
+.claude
+.env*
+*.log

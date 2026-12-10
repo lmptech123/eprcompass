@@ -8,6 +8,7 @@ import { getComplianceScore } from '@/lib/compliance';
 import { resolveFilingCalendar, type CalendarItem } from '@/lib/portal/filingCalendar';
 import { resolveClientActor, adminClient } from '@/lib/portal/clientAuth';
 import { dashboardBaseline } from '@/lib/portal/dashboardState';
+import AccountSetupReviewCard from '@/components/onboarding/AccountSetupReviewCard';
 
 const STREAMS = [
   { key: 'plastic', label: 'Plastic', aliases: ['plastic'] },
@@ -122,6 +123,7 @@ export default async function PortalDashboardPage() {
 
   return <div className="space-y-5">
     <NextActionCockpit action={nextAction} overdueCount={overdue.length} upcomingCount={dueSoon.length} pendingDocs={documentGap} score={baseline === 'recorded' ? compliance.score : null} />
+    <AccountSetupReviewCard />
     {!setupComplete ? <SetupGuideWidget steps={setupSteps} portalKey={`client-${user.id}`} accentColor="blue" /> : null}
 
     <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
@@ -139,10 +141,13 @@ export default async function PortalDashboardPage() {
 }
 
 function DashboardUnavailable() {
-  return <div role="alert" className="space-y-3 rounded-lg border border-amber-200 bg-amber-50 p-6 text-sm text-amber-900">
-    <h1 className="text-lg font-semibold">Dashboard temporarily unavailable</h1>
-    <p>Some records could not be loaded. No compliance status has been calculated.</p>
-    <Link href="/portal/dashboard" className="inline-block min-h-11 py-2 font-semibold underline">Reload dashboard</Link>
-    <Link href="/portal/service-requests" className="ml-4 inline-block min-h-11 py-2 font-semibold underline">Contact account team</Link>
+  return <div className="space-y-4">
+    <AccountSetupReviewCard />
+    <div role="alert" className="space-y-3 rounded-lg border border-amber-200 bg-amber-50 p-6 text-sm text-amber-900">
+      <h1 className="text-lg font-semibold">Dashboard temporarily unavailable</h1>
+      <p>Some records could not be loaded. No compliance status has been calculated.</p>
+      <Link href="/portal/dashboard" className="inline-block min-h-11 py-2 font-semibold underline">Reload dashboard</Link>
+      <Link href="/portal/service-requests" className="ml-4 inline-block min-h-11 py-2 font-semibold underline">Contact account team</Link>
+    </div>
   </div>;
 }

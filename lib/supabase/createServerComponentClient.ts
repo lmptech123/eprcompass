@@ -1,5 +1,5 @@
 import { cookies, headers } from 'next/headers';
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { createClient, type SupabaseClient } from '@/lib/supabaseJsEpr';
 import type { Database } from '@/packages/db/types';
 import { getSessionToken } from './sessionToken';
 

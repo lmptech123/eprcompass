@@ -7,6 +7,7 @@ import { createClient } from '@supabase/supabase-js';
 import { cookies } from 'next/headers';
 import { sendPasswordResetEmail } from '@/lib/iam/passwordResetEmail';
 import { isSuperAdmin as emailIsSuperAdmin } from '@/lib/admin/isSuperAdmin';
+import { AUTH_SITE_URL } from '@/lib/auth/config';
 
 function tryParseToken(raw?: string): string | undefined {
   if (!raw) return undefined;
@@ -71,7 +72,7 @@ export async function POST(
   // Supabase owns the signed recovery token; Resend only delivers the message.
   // IAM_PORTAL_BASE_URL is an explicit staging override. Local IAM sessions must
   // otherwise generate emails that return users to the production application.
-  const siteUrl = (process.env.IAM_PORTAL_BASE_URL || 'http://localhost:3000').replace(/\/$/, '');
+  const siteUrl = (process.env.IAM_PORTAL_BASE_URL || AUTH_SITE_URL).replace(/\/$/, '');
   const { data: linkData, error: linkError } = await adminClient.auth.admin.generateLink({
     type: 'recovery',
     email: targetEmail,

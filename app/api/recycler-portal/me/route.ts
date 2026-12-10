@@ -74,10 +74,23 @@ export async function PATCH(req: NextRequest) {
 
   if (body.profileDetails !== undefined) {
     const pd = body.profileDetails;
+    if (pd.name !== undefined) {
+      if (typeof pd.name !== 'string' || !pd.name.trim() || pd.name.trim().length > 160) {
+        return NextResponse.json({ error: 'Enter a company name of up to 160 characters.' }, { status: 400 });
+      }
+      allowed.name = pd.name.trim();
+    }
     if (pd.contact_phone !== undefined) allowed.contact_phone = pd.contact_phone?.trim() || null;
     if (pd.contact_address !== undefined) allowed.contact_address = pd.contact_address?.trim() || null;
     if (pd.city !== undefined) allowed.city = pd.city?.trim() || null;
     if (pd.state !== undefined) allowed.state = pd.state?.trim() || null;
+    if (pd.epr_categories !== undefined) {
+      const allowedCategories = ['Plastic', 'E-Waste', 'Battery', 'Tyre', 'Oil'];
+      if (!Array.isArray(pd.epr_categories) || pd.epr_categories.length > allowedCategories.length || pd.epr_categories.some((item: unknown) => !allowedCategories.includes(String(item)))) {
+        return NextResponse.json({ error: 'Choose valid waste categories.' }, { status: 400 });
+      }
+      allowed.epr_categories = [...new Set(pd.epr_categories)];
+    }
   }
 
   if (Object.keys(allowed).length > 0) {

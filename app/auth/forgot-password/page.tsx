@@ -1,12 +1,21 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { supabase } from '@/lib/supabaseClient';
 
 export default function ForgotPasswordPage() {
+  const router = useRouter();
   const [email, setEmail] = useState('');
   const [status, setStatus] = useState<'idle' | 'loading' | 'sent' | 'error'>('idle');
   const [errorMsg, setErrorMsg] = useState('');
+  const [otp, setOtp] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [resetting, setResetting] = useState(false);
+  const [recoveryVerified, setRecoveryVerified] = useState(false);
+  const [resetComplete, setResetComplete] = useState(false);
   const [retryAt, setRetryAt] = useState(0);
   const [remaining, setRemaining] = useState(0);
   const [estimated, setEstimated] = useState(false);
@@ -34,11 +43,57 @@ export default function ForgotPasswordPage() {
         setRemaining(result.retryAfter);
         setEstimated(Boolean(result.estimated));
       }
-      if (!response.ok) throw new Error(result.error || 'Unable to send reset link. Please try again.');
+      if (!response.ok) throw new Error(result.error || 'Unable to send reset code. Please try again.');
+      setOtp('');
+      setRecoveryVerified(false);
+      setResetComplete(false);
       setStatus('sent');
     } catch (error) {
-      setErrorMsg(error instanceof Error ? error.message : 'Unable to send reset link. Please try again.');
+      setErrorMsg(error instanceof Error ? error.message : 'Unable to send reset code. Please try again.');
       setStatus('error');
+    }
+  }
+
+  async function handleResetWithOtp(e: React.FormEvent) {
+    e.preventDefault();
+    if (resetting) return;
+    setErrorMsg('');
+
+    const normalizedEmail = email.trim().toLowerCase();
+    const normalizedOtp = otp.trim();
+    if (!/^\d{6}$/.test(normalizedOtp)) {
+      setErrorMsg('Enter the 6-digit code from your email.');
+      return;
+    }
+    if (password.length < 8) {
+      setErrorMsg('Password must be at least 8 characters.');
+      return;
+    }
+    if (password !== confirmPassword) {
+      setErrorMsg('Passwords do not match.');
+      return;
+    }
+
+    setResetting(true);
+    try {
+      if (!recoveryVerified) {
+        const { error: verifyError } = await supabase.auth.verifyOtp({
+          email: normalizedEmail,
+          token: normalizedOtp,
+          type: 'recovery',
+        });
+        if (verifyError) throw new Error('The code is invalid or expired. Request a new reset code.');
+        setRecoveryVerified(true);
+      }
+
+      const { error: updateError } = await supabase.auth.updateUser({ password });
+      if (updateError) throw new Error('The code was accepted, but the password could not be updated. Please try again.');
+      setResetComplete(true);
+      window.setTimeout(() => router.replace('/login'), 2500);
+    } catch (error) {
+      setErrorMsg(error instanceof Error ? error.message : 'Unable to reset the password. Please try again.');
+    } finally {
+      setResetting(false);
     }
   }
 
@@ -50,14 +105,70 @@ export default function ForgotPasswordPage() {
         {status === 'sent' ? (
           <div className="space-y-4">
             <div className="rounded-xl bg-emerald-50 p-4 text-sm text-emerald-800">
-              If an account exists for <span className="font-semibold">{email}</span>, you&apos;ll receive a password reset link. Check your inbox and spam folder.
+              If an account exists for <span className="font-semibold">{email}</span>, you&apos;ll receive a 6-digit password reset code. Check your inbox and spam folder.
             </div>
+            {resetComplete ? (
+              <div role="status" className="rounded-xl bg-emerald-50 p-4 text-sm text-emerald-800">
+                Password updated successfully. Redirecting to sign in…
+              </div>
+            ) : (
+              <form onSubmit={handleResetWithOtp} className="space-y-4">
+                <label className="block text-sm font-medium text-gray-700">
+                  6-digit code
+                  <input
+                    type="text"
+                    required
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    pattern="[0-9]{6}"
+                    minLength={6}
+                    maxLength={6}
+                    value={otp}
+                    onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                    placeholder="123456"
+                    className="mt-1 w-full rounded-xl border border-gray-300 bg-white px-4 py-2.5 tracking-[0.3em] focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </label>
+                <label className="block text-sm font-medium text-gray-700">
+                  New password
+                  <input
+                    type="password"
+                    required
+                    minLength={8}
+                    autoComplete="new-password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    className="mt-1 w-full rounded-xl border border-gray-300 bg-white px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </label>
+                <label className="block text-sm font-medium text-gray-700">
+                  Confirm new password
+                  <input
+                    type="password"
+                    required
+                    minLength={8}
+                    autoComplete="new-password"
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    className="mt-1 w-full rounded-xl border border-gray-300 bg-white px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </label>
+                {errorMsg && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{errorMsg}</p>}
+                <button
+                  type="submit"
+                  disabled={resetting || !otp || !password || !confirmPassword}
+                  className="w-full rounded-xl bg-blue-600 py-2.5 font-semibold text-white transition hover:bg-blue-700 disabled:opacity-50"
+                >
+                  {resetting ? 'Verifying…' : 'Verify code and reset password'}
+                </button>
+              </form>
+            )}
             <p className="text-center text-sm text-gray-600">
               Didn&apos;t receive it?{' '}
               <button
                 type="button"
                 disabled={remaining > 0}
-                onClick={() => setStatus('idle')}
+                onClick={() => { setStatus('idle'); setOtp(''); setPassword(''); setConfirmPassword(''); setRecoveryVerified(false); setErrorMsg(''); }}
                 className="text-blue-700 hover:underline"
               >
                 {remaining > 0 ? `Try again in ${remaining}s` : 'Try again'}
@@ -67,7 +178,7 @@ export default function ForgotPasswordPage() {
         ) : (
           <>
             <p className="mb-6 text-sm text-gray-600">
-              Enter the email address associated with your account and we&apos;ll send you a password reset link.
+              Enter the email address associated with your account and we&apos;ll send you a 6-digit password reset code.
             </p>
 
             <form onSubmit={handleSubmit} className="space-y-4">
@@ -93,7 +204,7 @@ export default function ForgotPasswordPage() {
                 disabled={status === 'loading' || remaining > 0}
                 className="w-full rounded-xl bg-blue-600 py-2.5 font-semibold text-white transition hover:bg-blue-700 disabled:opacity-50"
               >
-                {status === 'loading' ? 'Sending…' : remaining > 0 ? `Wait ${remaining}s` : 'Send Reset Link'}
+                {status === 'loading' ? 'Sending…' : remaining > 0 ? `Wait ${remaining}s` : 'Send reset code'}
               </button>
             </form>
           </>

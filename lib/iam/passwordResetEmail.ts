@@ -70,6 +70,9 @@ export async function sendPasswordResetEmail(args: {
   const apiKey = process.env.RESEND_API_KEY;
   if (!apiKey) return { sent: false, reason: 'Password reset email sending is not configured.' };
 
+  const fromEmail = process.env.RESEND_FROM_EMAIL || process.env.IAM_FROM_EMAIL || process.env.RENEWAL_FROM_EMAIL;
+  if (!fromEmail) return { sent: false, reason: 'Password reset email sender is not configured.' };
+
   const emailContent = buildPasswordResetEmail(args);
 
   try {
@@ -81,7 +84,7 @@ export async function sendPasswordResetEmail(args: {
         'Idempotency-Key': args.idempotencyKey,
       },
       body: JSON.stringify({
-        from: process.env.IAM_FROM_EMAIL || process.env.RENEWAL_FROM_EMAIL || 'EPR Compass <support@example.com>',
+        from: fromEmail,
         to: [args.email],
         subject: emailContent.subject,
         text: emailContent.text,

@@ -15,11 +15,12 @@ export default function ResetPasswordPage() {
 
   // Supabase sends the user here with an access_token fragment after email link click
   useEffect(() => {
-    supabase.auth.onAuthStateChange((event) => {
-      if (event === 'PASSWORD_RECOVERY') {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'PASSWORD_RECOVERY' || (event === 'INITIAL_SESSION' && session)) {
         setReady(true);
       }
     });
+    return () => subscription.unsubscribe();
   }, []);
 
   async function handleSubmit(e: React.FormEvent) {
@@ -38,14 +39,14 @@ export default function ResetPasswordPage() {
 
     setStatus('loading');
 
-    const { error } = await supabase.auth.updateUser({ password });
-
-    if (error) {
-      setErrorMsg(error.message || 'Unable to update password. Please try again.');
-      setStatus('error');
-    } else {
+    try {
+      const { error } = await supabase.auth.updateUser({ password });
+      if (error) throw error;
       setStatus('success');
       setTimeout(() => router.push('/login'), 3000);
+    } catch (error) {
+      setErrorMsg(error instanceof Error ? error.message : 'Unable to update password. Please try again.');
+      setStatus('error');
     }
   }
 

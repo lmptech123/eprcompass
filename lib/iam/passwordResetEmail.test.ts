@@ -2,10 +2,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildPasswordResetEmail, sendPasswordResetEmail } from './passwordResetEmail';
 
 const originalResendKey = process.env.RESEND_API_KEY;
+const originalResendFromEmail = process.env.RESEND_FROM_EMAIL;
 
 afterEach(() => {
   if (originalResendKey === undefined) delete process.env.RESEND_API_KEY;
   else process.env.RESEND_API_KEY = originalResendKey;
+  if (originalResendFromEmail === undefined) delete process.env.RESEND_FROM_EMAIL;
+  else process.env.RESEND_FROM_EMAIL = originalResendFromEmail;
   vi.unstubAllGlobals();
 });
 
@@ -35,6 +38,7 @@ describe('IAM password reset email', () => {
 
   it('delivers through Resend with the supplied one-time idempotency key', async () => {
     process.env.RESEND_API_KEY = 'test-resend-key';
+    process.env.RESEND_FROM_EMAIL = 'EPR Compass <notifications@eprcompass.app>';
     const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 200 }));
     vi.stubGlobal('fetch', fetchMock);
 

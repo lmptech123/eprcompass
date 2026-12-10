@@ -41,6 +41,7 @@ export default function RegistrationEntry() {
     try {
       if(!isSupabaseConfigured) throw new Error('Account registration is unavailable. Please contact support.');
       if(sent) {
+        if(!/^\d{6}$/.test(token.trim())) throw new Error('Enter the six-digit code from your email.');
         const {error}=await supabase.auth.verifyOtp({email:email.trim().toLowerCase(),token:token.trim(),type:'email'});
         if(error) throw new Error('The code is invalid or expired. Request a new code and try again.');
         trackEvent('Email Verified', { source: 'registration' });
@@ -63,7 +64,7 @@ export default function RegistrationEntry() {
     {!isSupabaseConfigured && <p role="status" className="mt-5 text-sm text-amber-800">Registration is currently unavailable. Please contact support.</p>}
     {isSupabaseConfigured && process.env.NEXT_PUBLIC_GOOGLE_SIGN_IN_ENABLED==='true' && <button disabled={busy} onClick={google} className="mt-6 min-h-12 w-full rounded-lg border border-slate-300 bg-white text-sm font-semibold">Continue with Google</button>}
     <form onSubmit={submit} className="mt-6 space-y-5"><label className="block text-sm font-medium">Email<input type="email" required autoComplete="email" disabled={sent || busy} value={email} onChange={e=>setEmail(e.target.value)} className="mt-2 min-h-12 w-full rounded-lg border border-slate-300 bg-white px-3" /></label>
-      {sent && <><p className="text-sm">Check {email} for your one-time verification code. Enter the code below to verify your account.</p><label className="block text-sm font-medium">One-time verification code<input required autoComplete="one-time-code" inputMode="numeric" value={token} onChange={e=>setToken(e.target.value)} className="mt-2 min-h-12 w-full rounded-lg border border-slate-300 px-3" /></label></>}
+      {sent && <><p className="text-sm">Check {email} for your six-digit one-time verification code. Enter it below to verify your account.</p><label className="block text-sm font-medium">Six-digit verification code<input required autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} minLength={6} value={token} onChange={e=>setToken(e.target.value.replace(/\D/g,'').slice(0,6))} className="mt-2 min-h-12 w-full rounded-lg border border-slate-300 px-3" /></label></>}
       {notice && <p role="status" className="text-sm text-emerald-700">{notice}</p>}
       {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
       <button disabled={busy || !isSupabaseConfigured} className="min-h-12 w-full rounded-lg bg-emerald-700 px-4 font-semibold text-white disabled:opacity-50">{busy?'Please wait...':sent?'Verify and continue':'Continue with email'}</button>

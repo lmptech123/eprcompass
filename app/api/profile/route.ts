@@ -11,7 +11,12 @@ export async function PATCH(req: NextRequest) {
     const allowed = ['full_name', 'phone', 'state', 'company_name'];
     const updates: Record<string, string> = {};
     for (const key of allowed) {
-      if (key in body && typeof body[key] === 'string') updates[key] = body[key];
+      if (key in body && typeof body[key] === 'string') {
+        const value = body[key].trim();
+        const maxLength = key === 'phone' ? 40 : key === 'state' ? 100 : 160;
+        if (value.length > maxLength) return NextResponse.json({ error: `${key.replace('_', ' ')} is too long` }, { status: 400 });
+        updates[key] = value;
+      }
     }
     if (Object.keys(updates).length === 0) {
       return NextResponse.json({ error: 'No valid fields provided' }, { status: 400 });

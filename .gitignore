@@ -15,6 +15,7 @@
 
 # next.js
 /.next/
+/.next-epr-build/
 /.next-saas-build/
 /out/
 

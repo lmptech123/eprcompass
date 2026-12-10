@@ -5,15 +5,11 @@
  * but their profile has role='recycler'. After login they must verify
  * their recycler code (linking their auth user to the recyclers table).
  */
-import { createClient } from '@supabase/supabase-js';
 import { createServerComponentClient } from '@/lib/supabase/createServerComponentClient';
+import { adminEprClient } from '@/lib/supabase/adminEprClient';
 
 export function adminClient() {
-  return createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SERVICE_ROLE_KEY!,
-    { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } }
-  );
+  return adminEprClient();
 }
 
 export interface RecyclerActor {

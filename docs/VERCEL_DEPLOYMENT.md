@@ -45,7 +45,7 @@ Only add the variables for features you intend to enable. Missing integration ke
 
 | Feature | Variables referenced by the app |
 | --- | --- |
-| Email | `RESEND_API_KEY`, `IAM_FROM_EMAIL`, `RENEWAL_FROM_EMAIL`, `IAM_PORTAL_BASE_URL` |
+| Email | `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, `IAM_FROM_EMAIL`, `RENEWAL_FROM_EMAIL`, `IAM_PORTAL_BASE_URL` |
 | AI and transcription | `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL`, `INTEL_ANTHROPIC_MODEL`, `GEMINI_API_KEY`, `GOOGLE_API_KEY`, `ASSEMBLYAI_API_KEY` |
 | Google services | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`, `GOOGLE_APPS_SCRIPT_URL`, `NEXT_PUBLIC_GOOGLE_SCRIPT_URL`, `GOOGLE_SHEETS_CLIENT_EMAIL`, `GOOGLE_SHEETS_PRIVATE_KEY`, `GOOGLE_MAPS_API_KEY`, `GOOGLE_CSE_CX`, `GOOGLE_CUSTOM_SEARCH_CX`, `GOOGLE_DOCUMENT_AI_PROCESSOR`, `GOOGLE_CLOUD_ACCESS_TOKEN` |
 | Payments | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`, `RAZORPAY_SUBSCRIPTION_WEBHOOK_SECRET` |
@@ -59,10 +59,16 @@ Values with a `NEXT_PUBLIC_` prefix are bundled for browser use. Put only public
 
 `NEXT_PUBLIC_SUPER_ADMIN_EMAILS` is visible to browsers. Use the server-side `SUPER_ADMIN_EMAILS` for private admin allow-lists.
 
+### Supabase Auth email with Resend
+
+Resend requires a domain you control and have verified. Store a restricted Resend API key as the server-only Vercel variable `RESEND_API_KEY`, and set `RESEND_FROM_EMAIL` to an address on that verified domain. In Supabase, configure Authentication → SMTP Settings with host `smtp.resend.com`, port `465`, username `resend`, and the API key as the password. Keep email link tracking disabled so Supabase confirmation and recovery links remain intact.
+
+Set the Supabase Auth Site URL to `https://www.eprcompass.app` and allow redirects to `https://www.eprcompass.app/auth/complete` and `https://www.eprcompass.app/auth/reset-password`. To send 6-digit codes, the Supabase Confirm signup, Magic link, and Reset password templates must include `{{ .Token }}`. The registration screen verifies signup codes, and the forgot-password screen verifies recovery codes before changing the password. Existing recovery links continue to use `/auth/reset-password`.
+
 ## 2. Import the GitHub repository
 
-1. Sign in to [Vercel](https://vercel.com/) with an account that can access `navnathlahane1/eprcompass`.
-2. Select **Add New → Project**, connect GitHub if asked, and import `navnathlahane1/eprcompass`.
+1. Sign in to [Vercel](https://vercel.com/) with an account that can access `lmptech123/eprcompass`.
+2. Select **Add New → Project**, connect GitHub if asked, and import `lmptech123/eprcompass`.
 3. Set the project name to `eprcompass` or `epr-compass`.
 4. Confirm **Framework Preset: Next.js**, **Root Directory: `./`**, and the detected `npm run build` command. Keep the detected install and output settings.
 5. Add the required Production environment variables above, then select **Deploy**. Vercel documents this Git import flow in [Deploying Git repositories](https://vercel.com/docs/git).

@@ -2,10 +2,19 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { trackEvent } from '@/lib/analytics';
+import RecyclerOnboardingDocumentLibrary, { type RecyclerLibraryUpload } from '@/components/recycler-portal/RecyclerOnboardingDocumentLibrary';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
 const REQUIRED_DOCS = ['CPCB Cert', 'GST', 'Bank Details'];
+
+const ONBOARDING_FORM_DOCS = [
+  'Declaration of Truth, Completeness and Currentness',
+  'Declaration on Regulatory Status',
+  'Declaration on Credit Claim Integrity',
+  'Recycler Agreement',
+  'Compliance Representative Authorisation',
+];
 
 const ALL_DOC_TYPES = [
   // Required for IAM approval
@@ -28,6 +37,7 @@ const ALL_DOC_TYPES = [
   'MOA / AOA',
   'Director ID Proof',
   'Partnership Deed',
+  ...ONBOARDING_FORM_DOCS,
   // Operational
   'Cancelled Cheque',
   'Consent to Establish',
@@ -74,10 +84,17 @@ function fmtDate(iso: string) {
   return new Date(iso).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
 }
 
+async function fetchRecyclerDocuments(): Promise<RecyclerDoc[]> {
+  const response = await fetch('/api/recycler-portal/documents', { cache: 'no-store' });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error ?? 'Failed to load documents');
+  return data.documents ?? [];
+}
+
 // ─── Upload Modal ─────────────────────────────────────────────────────────────
 
-function UploadModal({ onClose, onUploaded }: { onClose: () => void; onUploaded: () => void }) {
-  const [docType, setDocType] = useState('');
+function UploadModal({ onClose, onUploaded, initialDocType = '' }: { onClose: () => void; onUploaded: () => void; initialDocType?: string }) {
+  const [docType, setDocType] = useState(initialDocType);
   const [file, setFile] = useState<File | null>(null);
   const [expiryDate, setExpiryDate] = useState('');
   const [uploading, setUploading] = useState(false);
@@ -160,8 +177,11 @@ function UploadModal({ onClose, onUploaded }: { onClose: () => void; onUploaded:
               <optgroup label="Required for Approval">
                 {REQUIRED_DOCS.map(t => <option key={t} value={t}>{t} ✦ Required</option>)}
               </optgroup>
+              <optgroup label="EPR Compass Onboarding Forms">
+                {ONBOARDING_FORM_DOCS.map(t => <option key={t} value={t}>{t}</option>)}
+              </optgroup>
               <optgroup label="All Other Documents">
-                {ALL_DOC_TYPES.filter(t => !REQUIRED_DOCS.includes(t)).map(t => (
+                {ALL_DOC_TYPES.filter(t => !REQUIRED_DOCS.includes(t) && !ONBOARDING_FORM_DOCS.includes(t)).map(t => (
                   <option key={t} value={t}>{t}</option>
                 ))}
               </optgroup>
@@ -237,12 +257,12 @@ function RequiredDocsChecklist({ docs }: { docs: RecyclerDoc[] }) {
     <div className={`rounded-xl border p-5 space-y-3 ${allVerified ? 'border-green-200 bg-green-50' : 'border-amber-200 bg-amber-50'}`}>
       <div className="flex items-center gap-2">
         <span className={`text-sm font-semibold ${allVerified ? 'text-green-800' : 'text-amber-800'}`}>
-          {allVerified ? '✓ All required documents verified' : 'Required Documents for IAM Approval'}
+          {allVerified ? '✓ All required documents verified' : 'Documents for team review'}
         </span>
       </div>
       {!allVerified && (
         <p className="text-xs text-amber-700">
-          Upload all three documents below. Our team reviews and verifies them before approving your account.
+          Upload all three documents below, then send your completed profile for review. Your portal access stays active while the team reviews them.
         </p>
       )}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -283,6 +303,7 @@ export default function RecyclerMyDocumentsPage() {
   const [docs, setDocs] = useState<RecyclerDoc[]>([]);
   const [loading, setLoading] = useState(true);
   const [showUpload, setShowUpload] = useState(false);
+  const [uploadDocType, setUploadDocType] = useState('');
   const [deleting, setDeleting] = useState<string | null>(null);
   const [toast, setToast] = useState<{ msg: string; ok: boolean } | null>(null);
   const [filterType, setFilterType] = useState('');
@@ -293,11 +314,8 @@ export default function RecyclerMyDocumentsPage() {
   }
 
   const load = useCallback(async () => {
-    setLoading(true);
     try {
-      const res = await fetch('/api/recycler-portal/documents');
-      const data = await res.json();
-      setDocs(data.documents ?? []);
+      setDocs(await fetchRecyclerDocuments());
     } catch {
       showToast('Failed to load documents', false);
     } finally {
@@ -305,7 +323,18 @@ export default function RecyclerMyDocumentsPage() {
     }
   }, []);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    let active = true;
+    fetchRecyclerDocuments()
+      .then(documents => { if (active) setDocs(documents); })
+      .catch(() => {
+        if (!active) return;
+        setToast({ msg: 'Failed to load documents', ok: false });
+        setTimeout(() => setToast(null), 3000);
+      })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, []);
 
   async function handleDelete(doc: RecyclerDoc) {
     if (!confirm(`Delete "${doc.doc_type}"? This cannot be undone.`)) return;
@@ -325,6 +354,11 @@ export default function RecyclerMyDocumentsPage() {
 
   const filtered = filterType ? docs.filter(d => d.doc_type === filterType) : docs;
 
+  function openUpload(docType = '') {
+    setUploadDocType(docType);
+    setShowUpload(true);
+  }
+
   return (
     <div className="space-y-5">
       {/* Header */}
@@ -332,11 +366,11 @@ export default function RecyclerMyDocumentsPage() {
         <div>
           <h1 className="text-lg font-bold text-gray-900">My Documents</h1>
           <p className="text-sm text-gray-500 mt-0.5">
-            Upload your compliance and business documents. These are reviewed by our team for account verification.
+            Upload your compliance and business documents for team review. You can continue using the portal while they review them.
           </p>
         </div>
         <button
-          onClick={() => setShowUpload(true)}
+          onClick={() => openUpload()}
           className="shrink-0 inline-flex items-center gap-2 rounded-xl bg-green-700 px-4 py-2 text-sm font-semibold text-white hover:bg-green-800 transition"
         >
           <svg className="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
@@ -345,6 +379,11 @@ export default function RecyclerMyDocumentsPage() {
           Upload Document
         </button>
       </div>
+
+      <RecyclerOnboardingDocumentLibrary
+        documents={docs as RecyclerLibraryUpload[]}
+        onUpload={openUpload}
+      />
 
       {/* Required docs checklist */}
       {!loading && <RequiredDocsChecklist docs={docs} />}
@@ -380,7 +419,7 @@ export default function RecyclerMyDocumentsPage() {
             {filterType ? `No "${filterType}" documents uploaded` : 'No documents uploaded yet'}
           </p>
           <button
-            onClick={() => setShowUpload(true)}
+            onClick={() => openUpload()}
             className="text-sm text-green-700 font-medium hover:underline"
           >
             Upload your first document →
@@ -439,6 +478,7 @@ export default function RecyclerMyDocumentsPage() {
       {showUpload && (
         <UploadModal
           onClose={() => setShowUpload(false)}
+          initialDocType={uploadDocType}
           onUploaded={() => { setShowUpload(false); load(); showToast('Document uploaded successfully'); }}
         />
       )}

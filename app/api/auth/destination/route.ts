@@ -14,6 +14,11 @@ export async function GET() {
     let destination=profile?.role ? getRoleHomePath(profile.role, user.email) : '/welcome';
     if(destination==='/login') destination='/welcome';
     if(profile?.force_password_change) destination=profile.role==='viewer' ? '/portal/change-password' : `/${destination.split('/')[1]}/change-password`;
+    if(destination==='/account/workspaces' && profile?.role==='viewer') {
+      const {data:workspaces,error:workspaceError}=await db.rpc('list_my_workspace_accounts');
+      if(workspaceError) throw workspaceError;
+      if(!workspaces?.length) destination='/welcome';
+    }
     // A client role does not itself provision a company workspace.
     if(destination==='/portal/dashboard' && profile?.role==='client') {
       const {data:client,error:clientError}=await db.from('clients').select('id').eq('profile_id',user.id).maybeSingle();
