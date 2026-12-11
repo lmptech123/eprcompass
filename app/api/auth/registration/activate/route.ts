@@ -96,12 +96,14 @@ export async function POST(request: NextRequest) {
       const { error } = await db.from('recyclers').update({ user_id: user.id, profile_id: user.id }).eq('id', existingWorkspace.id);
       if (error) throw error;
     } else {
+      const recyclerName = companyName || fullName || 'New recycling business';
       const { error } = await db.from('recyclers').insert({
         user_id: user.id,
         profile_id: user.id,
         email,
         contact_email: email,
-        name: companyName || fullName || 'New recycling business',
+        name: recyclerName,
+        company_name: recyclerName,
       });
       if (error) throw error;
     }
